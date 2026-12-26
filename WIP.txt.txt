@@ -1,0 +1,64 @@
+Here is the full record of what we actually did, in order, including the failures.
+
+Installation Path (Command Line via pipx)
+1. Install pipx
+
+powershell
+py -m pip install --user pipx
+The output reported that pipx.exe was installed in C:\Users\Administrator\AppData\Roaming\Python\Python314\Scripts, and warned that this directory was not on PATH.
+
+2. Add pipx to PATH
+
+The first attempt failed. I tried cd "$env:APPDATA\Python\Python3x\Scripts", but Python3x is a placeholder, not a real directory name. The actual folder was Python314:
+
+powershell
+cd "$env:APPDATA\Python\Python314\Scripts"
+.\pipx.exe ensurepath
+Then all PowerShell windows had to be closed and reopened for the PATH change to take effect.
+
+3. Install Whisper Local
+
+powershell
+pipx install whisper-local
+4. First run
+
+powershell
+whisper-local
+On first launch it downloaded the Whisper model (approximately 141 MB). After that, it runs offline.
+
+The Failures
+Failure 1: pipx not recognized
+
+Typing pipx --version or pipx install whisper-local reported "The term 'pipx' is not recognized." PowerShell even added a hint: the command existed in the current directory, but PowerShell does not load commands from the current directory by default.
+
+Fix: run it with .\ in front—.\pipx.exe ensurepath—then restart the terminal.
+
+Failure 2: float16 compute type error
+
+After installation, running Whisper Local threw:
+
+text
+ValueError: Requested float16 compute type, but the target device or backend 
+do not support efficient float16 computation.
+The cause: the config was set to GPU mode (device: cuda, compute_type: float16), but the machine was running on CPU. CTranslate2 (the inference engine behind Whisper) requests float16 on CPU, which the CPU backend does not support.
+
+Fix: edit the user config file:
+
+powershell
+notepad "$env:APPDATA\whisperkey\user_settings.yaml"
+Change:
+
+yaml
+whisper:
+  device: cpu
+  compute_type: int8
+Then restart Whisper Local. int8 is supported by all CTranslate2 CPU builds.
+
+Other Things We Checked Along the Way
+Config file location: the file is user_settings.yaml in %APPDATA%\whisperkey\, not config.yaml or settings.yaml. There is also a config.defaults.yaml that should not be edited—it gets overwritten.
+
+Quitting the instance: whisper-local --quit stops the running instance and releases resources.
+
+GPU vs CPU switching: changing whisper.device between cpu and cuda in user_settings.yaml requires a restart.
+
+Language support: Whisper supports Hindi (hi) and Kannada (kn), but Kannada is notably weaker—use medium or large and set whisper.language: kn manually rather than auto.
